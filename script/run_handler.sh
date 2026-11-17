@@ -4,12 +4,34 @@
 # 用法:
 #   ./run_handler.sh                    列出可用处理器
 #   ./run_handler.sh <名称>             执行指定处理器
+#   ./run_handler.sh info               查询线上镜像 tag 和容器内代码指纹
 #
 # 名称支持两种写法:
 #   模块名:    delete_workflow / split_workflow / migrate_workflow ...
 #   类名小写:  deleteworkflowhandler / splitworkflowhandler ...
 #
 # 注意: 仍会检查 enabled 和 database 配置，未启用或配置错误不会执行。
+#
+# 核对线上镜像与本地代码是否一致（info 命令即执行以下步骤）:
+#   docker inspect -f '{{.Config.Image}}' orderhisclean     # 容器实际使用的镜像 tag
+#   docker inspect -f '{{.Image}}' orderhisclean            # 镜像 digest（精确到构建产物）
+#   docker exec orderhisclean sha256sum src/*.py            # 容器内各源码文件指纹
+# 本地对比:
+#   sha256sum src/*.py                                      # 本地文件指纹（需同一份代码）
+#   git log -1 --format='%h %s %ad' -- src/split_workflow.py   # 本地该文件最后提交
+
+set -e
+
+case "$1" in
+  info|version)
+    echo "== 容器使用的镜像 =="
+    docker inspect -f 'tag:    {{.Config.Image}}' orderhisclean
+    docker inspect -f 'digest: {{.Image}}' orderhisclean
+    echo "== 容器内 src/*.py 指纹 =="
+    docker exec orderhisclean sha256sum src/*.py
+    exit 0
+    ;;
+esac
 
 docker exec -i orderhisclean python - "$1" <<'PYEOF'
 import sys
