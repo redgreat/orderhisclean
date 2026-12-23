@@ -1,10 +1,10 @@
-"""SplitResourceHandler – 双库拆分清理资源关联数据，使两套库数据独立
+"""SplitResourceHandler – 车务专用双库拆分清理资源关联数据，使两套库数据独立
 
 规则:
-    afc 库（database 标签 -> servicecenter_afc）:
-        删除 ServiceProviderCode <> '1002' 或为 NULL 的工单关联的 tb_workresourceinfo / basic_resourceitem
+    车务库（database 标签 -> serviceordercenter_vhs）:
+        删除 ServiceProviderCode <> '1003' 或为 NULL 的工单关联的 tb_workresourceinfo / basic_resourceitem
     主库（database_main 标签 -> serviceordercenter）:
-        删除 ServiceProviderCode = '1002' 的工单关联的 tb_workresourceinfo / basic_resourceitem
+        删除 ServiceProviderCode = '1003' 的工单关联的 tb_workresourceinfo / basic_resourceitem
 
 每轮两个库各处理一批工单，各自单事务删除并写单号日志。
 workers>1 时按工单 Id 哈希分片并行，分片之间互不抢同一批数据。
@@ -21,10 +21,10 @@ import pymysql
 from base_handler import BaseHandler
 from dbutil import connect, delete_in, parse_date, ph, write_job_log
 
-# afc 库：删掉除服务商编码 1002 以外的工单资源数据（含 NULL）
-COND_AFC = "(w.ServiceProviderCode <> '1002' OR w.ServiceProviderCode IS NULL)"
-# 主库：删掉服务商编码 1002 的工单资源数据
-COND_MAIN = "w.ServiceProviderCode = '1002'"
+# 车务库：删掉除服务商编码 1003 以外的工单资源数据（含 NULL）
+COND_VHS = "(w.ServiceProviderCode <> '1003' OR w.ServiceProviderCode IS NULL)"
+# 主库：删掉服务商编码 1003 的工单资源数据
+COND_MAIN = "w.ServiceProviderCode = '1003'"
 
 # 只挑在资源关联表里有数据的工单，避免没有数据的工单卡住批次进度
 SQL_SELECT_WO = """
@@ -148,9 +148,9 @@ class SplitResourceHandler(BaseHandler):
 
     def _process_once(self) -> bool:
         try:
-            if "afc" not in self._done and self._process_with_retry(
-                    self.conn_kwargs, self.db_tag, COND_AFC, "afc"):
-                self._done.add("afc")
+            if "vhs" not in self._done and self._process_with_retry(
+                    self.conn_kwargs, self.db_tag, COND_VHS, "vhs"):
+                self._done.add("vhs")
             if "main" not in self._done and self._process_with_retry(
                     self.main_kwargs, self.main_tag, COND_MAIN, "main"):
                 self._done.add("main")

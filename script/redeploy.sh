@@ -3,8 +3,8 @@
 # 进入部署目录
 cd /opt/orderhisclean || { echo "进入目录失败，中止执行"; exit 1; }
 
-# 可选参数：镜像 tag（默认 latest；tag 发布构建的镜像 tag 是版本号，如 0.0.6）
-IMAGE_TAG="${1:-latest}"
+# 可选参数：镜像 tag（默认 latest-vhs；tag 发布构建的镜像 tag 是版本号加车务后缀，如 0.0.6-vhs）
+IMAGE_TAG="${1:-latest-vhs}"
 IMAGE="registry.cn-hangzhou.aliyuncs.com/redgreat/orderhisclean:${IMAGE_TAG}"
 
 # 优先使用 docker compose（v2），其次 docker-compose（v1），都没有则用原生 docker 命令

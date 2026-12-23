@@ -94,7 +94,7 @@ def _build_handler(handler_cls: type[BaseHandler]) -> BaseHandler | None:
         logger.info(f"{handler_cls.__name__} 未配置 enabled: true，跳过（默认禁用）")
         return None
 
-    # 每个处理器必须显式声明数据库标签（his库/正式库/_afc库），避免误连错误库
+    # 每个处理器必须显式声明数据库标签（his库/正式库/车务库），避免误连错误库
     db_name = handler_config.get('database')
     if not db_name:
         logger.error(f"{handler_cls.__name__} 未配置 database 数据库标签，已跳过")

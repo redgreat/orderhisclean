@@ -60,7 +60,7 @@ class ConfigLoader:
         """获取数据库配置
         
         Args:
-            db_type: 数据库标签名（如 serviceordercenter / serviceordercenterhis / servicecenter_afc）
+            db_type: 数据库标签名（如 serviceordercenter / serviceordercenterhis / serviceordercenter_vhs）
             
         Returns:
             Dict[str, Any]: 数据库配置

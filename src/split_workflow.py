@@ -1,11 +1,11 @@
-"""SplitWorkflowHandler – 双库拆分清理工作流数据，使两套库数据独立
+"""SplitWorkflowHandler – 车务专用双库拆分清理工作流数据，使两套库数据独立
 
 规则:
-    afc 库（database 标签 -> servicecenter_afc）:
-        删除 ServiceProviderCode <> '1002' 或为 NULL 的工单关联的全部工作流数据
+    车务库（database 标签 -> serviceordercenter_vhs）:
+        删除 ServiceProviderCode <> '1003' 或为 NULL 的工单关联的全部工作流数据
         （workflowruntime* 和 workflowcomplete* 两套表都删）
     主库（database_main 标签 -> serviceordercenter）:
-        删除 ServiceProviderCode = '1002' 的工单关联的全部工作流数据
+        删除 ServiceProviderCode = '1003' 的工单关联的全部工作流数据
 
 每轮两个库各处理一批工单，各自单事务级联删除并写单号日志。
 workers>1 时按工单 Id 哈希分片并行，分片之间互不抢同一批数据。
@@ -28,10 +28,10 @@ from dbutil import (
     write_job_log,
 )
 
-# afc 库：删掉除服务商编码 1002 以外的工单工作流数据（含 NULL）
-COND_AFC = "(w.ServiceProviderCode <> '1002' OR w.ServiceProviderCode IS NULL)"
-# 主库：删掉服务商编码 1002 的工单工作流数据
-COND_MAIN = "w.ServiceProviderCode = '1002'"
+# 车务库：删掉除服务商编码 1003 以外的工单工作流数据（含 NULL）
+COND_VHS = "(w.ServiceProviderCode <> '1003' OR w.ServiceProviderCode IS NULL)"
+# 主库：删掉服务商编码 1003 的工单工作流数据
+COND_MAIN = "w.ServiceProviderCode = '1003'"
 
 # 只挑在运行时表或完成时表里有数据的工单，避免没有数据的工单卡住批次进度
 SQL_SELECT_WO = """
@@ -66,7 +66,7 @@ class SplitWorkflowHandler(BaseHandler):
         config = config or {}
         self._config = config
         self._db_resolver = db_resolver
-        # database 标签指向 afc 库（servicecenter_afc）
+        # database 标签指向车务库（serviceordercenter_vhs）
         self.conn_kwargs = connection_kwargs
         self.db_tag = config.get('_db_tag')
 
@@ -151,9 +151,9 @@ class SplitWorkflowHandler(BaseHandler):
 
     def _process_once(self) -> bool:
         try:
-            if "afc" not in self._done and self._process_with_retry(
-                    self.conn_kwargs, self.db_tag, COND_AFC, "afc"):
-                self._done.add("afc")
+            if "vhs" not in self._done and self._process_with_retry(
+                    self.conn_kwargs, self.db_tag, COND_VHS, "vhs"):
+                self._done.add("vhs")
             if "main" not in self._done and self._process_with_retry(
                     self.main_kwargs, self.main_tag, COND_MAIN, "main"):
                 self._done.add("main")

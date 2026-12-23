@@ -5,7 +5,7 @@ on:
     tags:
       - 'v*'
     branches:
-      - main
+      - vhs
 
 jobs:
   build-and-push:
@@ -33,9 +33,9 @@ jobs:
         with:
           images: registry.cn-hangzhou.aliyuncs.com/${{ secrets.ALIYUN_NAMESPACE }}/orderhisclean
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=ref,event=branch,enable=${{ github.ref == 'refs/heads/main' }},value=latest
+            type=semver,pattern={{version}}-vhs
+            type=semver,pattern={{major}}.{{minor}}-vhs
+            type=raw,value=latest-vhs,enable=${{ github.ref == 'refs/heads/vhs' }}
 
       - name: Build and push
         uses: docker/build-push-action@v5

@@ -1,7 +1,7 @@
 version: '3.8'
 services:
     orderhisclean:
-        image: 'registry.cn-hangzhou.aliyuncs.com/redgreat/orderhisclean:latest'
+        image: 'registry.cn-hangzhou.aliyuncs.com/redgreat/orderhisclean:latest-vhs'
         container_name: orderhisclean
         hostname: orderhisclean
         restart: unless-stopped
