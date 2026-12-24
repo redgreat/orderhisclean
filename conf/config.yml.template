@@ -45,6 +45,7 @@ database:
 # 通用字段（所有处理器都支持）：
 #   enabled:   必须显式为 true 才执行，缺省或 false 一律跳过
 #   database:  必填，database 节点下的库标签名，不配置或标签不存在则跳过
+#   databases: 可选，多个库标签列表；配置后每个库各起一个实例并行执行（仅 migrate_workflow 支持）
 #   cut_off_time: 每天截止时间，格式 HH:MM:SS
 handlers:
   # 资源删除处理器
@@ -77,11 +78,13 @@ handlers:
   # 每批同一事务内：删除完成时已有记录 -> 插入完成时表 -> 删除运行时数据
   migrateworkflowhandler:
     enabled: false
-    database: serviceordercenter
+    # 单库写法：database: serviceordercenter
+    # 多库并行：车务库 + 主库各起一个实例，各自按 Id 哈希分片，互不抢同一批数据
+    databases: [serviceordercenter, serviceordercenter_vhs]
     years: []  # 需要迁移的年份列表（按顺序执行），例如: [2022, 2023]；为空则不执行
     batch_size: 50  # 每批工单项数量（性能打满时可调大）
     pause_seconds: 30  # 每批之间等待秒数（后台常驻时可调大）
-    workers: 1  # 并发线程数，按 Id 哈希分片互不冲突（性能打满时调大，后台常驻建议 1）
+    workers: 1  # 每个库的并发线程数，按 Id 哈希分片互不冲突（性能打满时调大，后台常驻建议 1）
     cut_off_time: "23:00:00"
 
   # 工作流数据双库拆分处理器（车务专用）

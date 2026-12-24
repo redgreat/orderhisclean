@@ -46,10 +46,11 @@ class DeleteActorsHandler(BaseHandler):
         config: dict,
         cut_off_time: datetime.time | None = None,
         db_resolver=None,
+        log_label: str | None = None,
     ) -> None:
         if cut_off_time is None:
             cut_off_time = datetime.time(hour=23, minute=0, second=0)
-        super().__init__(cut_off_time)
+        super().__init__(cut_off_time, log_label=log_label)
 
         config = config or {}
         self.conn_kwargs = connection_kwargs

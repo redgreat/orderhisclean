@@ -55,10 +55,11 @@ class MigrateWorkflowHandler(BaseHandler):
         cut_off_time: datetime.time | None = None,
         db_resolver=None,
         partition: int | None = None,
+        log_label: str | None = None,
     ) -> None:
         if cut_off_time is None:
             cut_off_time = datetime.time(hour=23, minute=0, second=0)
-        super().__init__(cut_off_time)
+        super().__init__(cut_off_time, log_label=log_label)
 
         config = config or {}
         self.conn_kwargs = connection_kwargs
@@ -84,15 +85,17 @@ class MigrateWorkflowHandler(BaseHandler):
                 future.result()
 
     def _clone(self, partition: int) -> MigrateWorkflowHandler:
-        return MigrateWorkflowHandler(
+        return self.__class__(
             connection_kwargs=self.conn_kwargs,
             config={
                 'years': self.years,
                 'batch_size': self.batch_size,
                 'pause_seconds': self.pause_seconds,
                 'workers': self.workers,
+                '_db_tag': self.db_tag,
             },
             cut_off_time=self.cut_off_time,
+            log_label=self.log_label,
             partition=partition,
         )
 

@@ -10,7 +10,7 @@
 #   模块名:    delete_workflow / split_workflow / migrate_workflow ...
 #   类名小写:  deleteworkflowhandler / splitworkflowhandler ...
 #
-# 注意: 仍会检查 enabled 和 database 配置，未启用或配置错误不会执行。
+# 注意: 仍会检查 enabled 和 database/databases 配置，未启用或配置错误不会执行。
 #
 # 核对线上镜像与本地代码是否一致（info 命令即执行以下步骤）:
 #   docker inspect -f '{{.Config.Image}}' orderhisclean     # 容器实际使用的镜像 tag
@@ -39,7 +39,7 @@ for p in ("src", "/app/src"):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from job_scheduler import _build_handler, _discover_handlers
+from job_scheduler import _build_handlers, _discover_handlers
 
 target = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
 classes = _discover_handlers()
@@ -56,10 +56,12 @@ if not matched:
     print(f"未找到处理器: {target}")
     sys.exit(1)
 
-handler = _build_handler(matched[0])
-if handler is None:
+handlers = _build_handlers(matched[0])
+if not handlers:
     print(f"{matched[0].__name__} 未启用或配置不完整（enabled/database），未执行")
     sys.exit(1)
 
-handler.run()
+for handler in handlers:
+    print(f"== 执行 {handler.log_label} ==")
+    handler.run()
 PYEOF

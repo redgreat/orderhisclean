@@ -58,10 +58,11 @@ class SplitWorkflowHandler(BaseHandler):
         cut_off_time: datetime.time | None = None,
         db_resolver=None,
         partition: int | None = None,
+        log_label: str | None = None,
     ) -> None:
         if cut_off_time is None:
             cut_off_time = datetime.time(hour=23, minute=0, second=0)
-        super().__init__(cut_off_time)
+        super().__init__(cut_off_time, log_label=log_label)
 
         config = config or {}
         self._config = config
@@ -123,6 +124,7 @@ class SplitWorkflowHandler(BaseHandler):
             connection_kwargs=self.conn_kwargs,
             config=self._config,
             cut_off_time=self.cut_off_time,
+            log_label=self.log_label,
             db_resolver=self._db_resolver,
             partition=partition,
         )

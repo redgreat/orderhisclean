@@ -18,11 +18,12 @@ class MigrationHandler(BaseHandler):
         config: dict,
         cut_off_time: datetime.time | None = None,
         db_resolver=None,
+        log_label: str | None = None,
     ) -> None:
         if cut_off_time is None:
             # 默认截止时间：22:30
             cut_off_time = datetime.time(hour=22, minute=30, second=0)
-        super().__init__(cut_off_time)
+        super().__init__(cut_off_time, log_label=log_label)
 
         config = config or {}
         self.conn_kwargs = connection_kwargs

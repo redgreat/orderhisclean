@@ -66,58 +66,77 @@ def _discover_handlers() -> list[type[BaseHandler]]:
 _HANDLER_SINKS: set = set()
 
 
-def _add_handler_log_sink(cls_name: str, key: str) -> None:
+def _add_handler_log_sink(label: str) -> None:
     """为处理器添加独立日志文件（幂等），通过 extra.handler 路由记录"""
-    if cls_name in _HANDLER_SINKS:
+    if label in _HANDLER_SINKS:
         return
-    _HANDLER_SINKS.add(cls_name)
+    _HANDLER_SINKS.add(label)
     log_config = config.get_logging_config()
     logger.add(
-        os.path.join(LOG_DIR, f"{key}.log"),
+        os.path.join(LOG_DIR, f"{label}.log"),
         level=log_config.get('level', 'INFO'),
         format=log_config.get('format', "{time:YYYY-MM-DD at HH:mm:ss} | {level} | {message}"),
         rotation=log_config.get('rotation', "1 days"),
         retention=log_config.get('retention', "7 days"),
         compression="zip",
         enqueue=True,
-        filter=lambda record, name=cls_name: record["extra"].get("handler") == name,
+        filter=lambda record, name=label: record["extra"].get("handler") == name,
     )
 
 
-def _build_handler(handler_cls: type[BaseHandler]) -> BaseHandler | None:
-    """校验配置并实例化处理器；不满足运行条件返回 None，绝不强行执行"""
+def _resolve_db_tags(handler_config: dict) -> list[str]:
+    """解析处理器要连接的库标签：优先 databases 列表，兼容单个 database"""
+    tags = handler_config.get('databases')
+    if tags:
+        if isinstance(tags, str):
+            tags = [tags]
+        return [str(t).strip() for t in tags if str(t).strip()]
+    single = handler_config.get('database')
+    return [str(single).strip()] if single else []
+
+
+def _build_handlers(handler_cls: type[BaseHandler]) -> list[BaseHandler]:
+    """校验配置并为每个库标签实例化处理器；不满足运行条件返回空列表，绝不强行执行"""
     key = handler_cls.__name__.lower()
     handler_config = config.get_handler_config(key)
 
     # enabled 必须显式配置为 true 才执行，默认禁用
     if not handler_config.get('enabled', False):
         logger.info(f"{handler_cls.__name__} 未配置 enabled: true，跳过（默认禁用）")
-        return None
+        return []
 
     # 每个处理器必须显式声明数据库标签（his库/正式库/车务库），避免误连错误库
-    db_name = handler_config.get('database')
-    if not db_name:
-        logger.error(f"{handler_cls.__name__} 未配置 database 数据库标签，已跳过")
-        return None
+    db_tags = _resolve_db_tags(handler_config)
+    if not db_tags:
+        logger.error(f"{handler_cls.__name__} 未配置 database / databases 数据库标签，已跳过")
+        return []
 
-    db_conf = config.get_mysql_conf(db_name)
-    if not db_conf.get('database') or not db_conf.get('host'):
-        logger.error(f"{handler_cls.__name__} 的数据库标签 '{db_name}' 未在 database 节点中定义（缺 host/database），已跳过")
-        return None
-
-    _add_handler_log_sink(handler_cls.__name__, key)
-    logger.info(f"{handler_cls.__name__} 使用数据库标签 '{db_name}' -> {db_conf['database']}@{db_conf.get('host')}")
-
+    multi_db = len(db_tags) > 1
     cut_off_time = config.parse_time(handler_config.get('cut_off_time', '23:00:00'))
-    # 复制配置并注入数据库标签名，供处理器写日志表时标注来源库
-    cfg = dict(handler_config)
-    cfg['_db_tag'] = db_name
-    return handler_cls(
-        connection_kwargs=db_conf,
-        config=cfg,
-        cut_off_time=cut_off_time,
-        db_resolver=config.get_mysql_conf,
-    )
+    handlers: list[BaseHandler] = []
+
+    for db_name in db_tags:
+        db_conf = config.get_mysql_conf(db_name)
+        if not db_conf.get('database') or not db_conf.get('host'):
+            logger.error(f"{handler_cls.__name__} 的数据库标签 '{db_name}' 未在 database 节点中定义（缺 host/database），已跳过该库")
+            continue
+
+        # 多库时日志文件与日志通道带库标签，避免两个库写进同一个文件
+        label = f"{key}_{db_name}" if multi_db else key
+        _add_handler_log_sink(label)
+        logger.info(f"{handler_cls.__name__} 使用数据库标签 '{db_name}' -> {db_conf['database']}@{db_conf.get('host')}")
+
+        # 复制配置并注入数据库标签名，供处理器写日志表时标注来源库
+        cfg = dict(handler_config)
+        cfg['_db_tag'] = db_name
+        handlers.append(handler_cls(
+            connection_kwargs=db_conf,
+            config=cfg,
+            cut_off_time=cut_off_time,
+            log_label=label,
+            db_resolver=config.get_mysql_conf,
+        ))
+    return handlers
 
 
 def _run_handlers() -> None:
@@ -126,9 +145,7 @@ def _run_handlers() -> None:
     handlers: list = []
     for handler_cls in _discover_handlers():
         try:
-            handler = _build_handler(handler_cls)
-            if handler is not None:
-                handlers.append(handler)
+            handlers.extend(_build_handlers(handler_cls))
         except Exception:
             logger.exception(f"Handler {handler_cls.__name__} 初始化失败")
 
@@ -138,7 +155,7 @@ def _run_handlers() -> None:
 
     # 各处理器并发执行，互不影响
     with ThreadPoolExecutor(max_workers=len(handlers)) as pool:
-        futures = {pool.submit(h.run): h.__class__.__name__ for h in handlers}
+        futures = {pool.submit(h.run): h.log_label for h in handlers}
         for future in futures:
             name = futures[future]
             try:

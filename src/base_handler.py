@@ -21,12 +21,14 @@ from dbutil import ensure_job_log_table
 class BaseHandler(ABC):
     """Abstract base class for all concrete handlers."""
 
-    def __init__(self, cut_off_time: datetime.time, **kwargs):
+    def __init__(self, cut_off_time: datetime.time, log_label: str | None = None, **kwargs):
         if not isinstance(cut_off_time, datetime.time):
             raise TypeError("cut_off_time must be datetime.time instance")
         self.cut_off_time: datetime.time = cut_off_time
         # 每个处理器独立的日志通道，写入各自的日志文件
-        self.log = logger.bind(handler=self.__class__.__name__)
+        # 同一处理器挂多个库时，log_label 带库标签（如 migrateworkflowhandler_serviceordercenter_vhs）
+        self.log_label: str = log_label or self.__class__.__name__
+        self.log = logger.bind(handler=self.log_label)
         # 数据库日志表是否可用（按 key 缓存，多库处理器各库独立判断）
         self._job_log_ready: dict = {}
         # Keep the original kwargs for debugging / child use
