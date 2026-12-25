@@ -15,7 +15,7 @@
 # 核对线上镜像与本地代码是否一致（info 命令即执行以下步骤）:
 #   docker inspect -f '{{.Config.Image}}' orderhisclean     # 容器实际使用的镜像 tag
 #   docker inspect -f '{{.Image}}' orderhisclean            # 镜像 digest（精确到构建产物）
-#   docker exec orderhisclean sha256sum src/*.py            # 容器内各源码文件指纹
+#   docker exec orderhisclean sh -c 'cd /app && sha256sum src/*.py'   # 容器内各源码文件指纹
 # 本地对比:
 #   sha256sum src/*.py                                      # 本地文件指纹（需同一份代码）
 #   git log -1 --format='%h %s %ad' -- src/split_workflow.py   # 本地该文件最后提交
@@ -28,7 +28,8 @@ case "$1" in
     docker inspect -f 'tag:    {{.Config.Image}}' orderhisclean
     docker inspect -f 'digest: {{.Image}}' orderhisclean
     echo "== 容器内 src/*.py 指纹 =="
-    docker exec orderhisclean sha256sum src/*.py
+    # docker exec 不经过 shell，需显式 sh -c 才能展开通配符
+    docker exec orderhisclean sh -c 'cd /app && sha256sum src/*.py'
     exit 0
     ;;
 esac

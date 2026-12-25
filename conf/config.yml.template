@@ -10,6 +10,8 @@ scheduler:
     - "migrate_workflow"
     - "split_workflow"
     - "split_resource"
+    - "delete_riskbehavior"
+    - "delete_operatinginfo"
     # - "migration"
 
 # 数据库连接配置（可配置多个库，用标签名区分；每个处理器必须显式指定一个标签）
@@ -114,6 +116,28 @@ handlers:
     pause_seconds: 30
     workers: 1  # 并发线程数，按工单 Id 哈希分片互不冲突（打满性能时调大）
     log_rows: false  # true=按资源行写 job_clean_logs；false=按工单写一行(Detail 记行数)，量大时建议 false
+    cut_off_time: "23:00:00"
+
+  # 风控数据清理处理器：删 tb_riskorderbehavior(_detail) 中工单已完成/关闭且无执行中明细的数据
+  # 走主表主键范围扫描 + STRAIGHT_JOIN，不需要额外索引
+  deleteriskbehaviorhandler:
+    enabled: false
+    database: serviceordercenter
+    retain_days: 180   # 风控单创建超过该天数才允许删除（真正瓶颈是近期卡在 ExecuteStatus=0 的明细）
+    batch_size: 1000   # 每批风控主单数量（明细按 RiskBehaviorId 一起删）
+    pause_seconds: 1
+    cut_off_time: "23:00:00"
+
+  # 操作日志清理处理器：删 tb_operatinginfo 中工单已完成/关闭且超过保留期的记录
+  # 注意：该表仍被 RiskOrderService 列表筛选 / 待办人 / 通知等读取，保留期不宜过短；
+  #       该表也已收录在「双库按月清理_V4」脚本中，启用前先确认两边不重复清理；
+  #       按 Id 水位线推进，某批查空即认为当天处理结束，保留期要足够大以免漏删
+  deleteoperatinginfohandler:
+    enabled: false
+    database: serviceordercenter
+    retain_days: 730   # 操作日志保留天数
+    batch_size: 1000
+    pause_seconds: 1
     cut_off_time: "23:00:00"
 
   # 通用迁移处理器（示例，默认禁用）
